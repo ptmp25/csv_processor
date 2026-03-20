@@ -1,0 +1,39 @@
+meta {
+  name: Perform Operation - Unique
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/perform-operation/
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "file_id": "{{fileId}}",
+    "operation": "unique",
+    "column": "{{uniqueColumn}}"
+  }
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.task_id) {
+    bru.setVar("taskId", body.task_id);
+  }
+}
+
+settings {
+  encodeUrl: true
+  followRedirects: true
+}

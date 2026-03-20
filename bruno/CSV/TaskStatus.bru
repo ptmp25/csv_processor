@@ -1,0 +1,42 @@
+meta {
+  name: Task Status
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/task-status?task_id={{taskId}}
+  body: none
+  auth: bearer
+}
+
+params:query {
+  task_id: {{taskId}}
+  ~n: 50
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (!body || body.status !== "SUCCESS" || !body.result || !body.result.file_link) {
+    return;
+  }
+
+  const fileLink = body.result.file_link;
+  bru.setVar("processedFileLink", fileLink);
+
+  const parts = fileLink.split("/");
+  const filename = parts[parts.length - 1];
+  if (filename) {
+    bru.setVar("csv", filename);
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+}

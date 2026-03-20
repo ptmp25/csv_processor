@@ -1,0 +1,36 @@
+meta {
+  name: Access Processed CSV
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{processedFileLink}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+vars:pre-request {
+  csv: 6d31f8e5-3f10-4e8d-a8e6-7cf49a6d230b.csv
+}
+
+script:pre-request {
+  const existingLink = bru.getVar("processedFileLink");
+  if (existingLink) {
+    return;
+  }
+
+  const csv = bru.getVar("csv");
+  if (csv) {
+    bru.setVar("processedFileLink", `${bru.getVar("baseUrl")}/api/processed/${csv}`);
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

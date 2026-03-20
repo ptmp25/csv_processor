@@ -1,0 +1,41 @@
+meta {
+  name: Perform Operation - Filter
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/perform-operation/
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "file_id": "{{fileId}}",
+    "operation": "filter",
+    "column": "{{filterColumn}}",
+    "value": "{{filterValue}}"
+  }
+}
+
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.task_id) {
+    bru.setVar("taskId", body.task_id);
+  }
+}
+
+settings {
+  encodeUrl: true
+  followRedirects: true
+}
