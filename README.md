@@ -8,7 +8,7 @@ Python backend to upload CSV files, run async operations with Celery + Redis, an
 docker compose up --build
 ```
 
-Then open **http://127.0.0.1:8000/docs** in your browser to test the API.
+Then open **http://127.0.0.1:8000/health** in your browser to test the API.
 
 ---
 
@@ -92,7 +92,7 @@ docker compose logs -f redis    # Redis
 ### Test via Browser/Docs
 
 - Open **http://127.0.0.1:8000/docs** (FastAPI Swagger UI)
-- Or use Bruno collection: open `bruno/` folder in Bruno app
+- Or use Bruno collection: open `bruno/` folder in Bruno app. In `/bruno` have README about how to use too. 
 
 ### Common Docker Commands
 
@@ -173,8 +173,9 @@ celery -A app.workers.celery_app worker --loglevel=info
 1. `POST /api/register/` (form-data)
 2. `POST /api/login/` (form-data) → get `access_token`
 3. `POST /api/upload-csv` (multipart file, Bearer token)
-4. `POST /api/perform-operation/` (JSON + Bearer token)
+4. `POST /api/perform-operation` (JSON + Bearer token)
 5. `GET /api/task-status?task_id=<id>&n=50` (Bearer token)
+6. `GET /api/processed/<file_id>_<uuid>.csv` (Bearer token)
 
 ### Operation payload examples
 

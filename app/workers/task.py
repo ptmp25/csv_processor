@@ -15,7 +15,7 @@ def _resolve_storage_path(path_value: str) -> Path:
     return PROJECT_ROOT / path
 
 @celery.task
-def process_csv(path, operation, params=None):
+def process_csv(path, file_id, operation, params=None):
     print(f"Processing file: {path} with operation: {operation} and params: {params}")
     input_path = _resolve_storage_path(path)
     processed_dir = _resolve_storage_path(settings.PROCESSED_DIR)
@@ -32,7 +32,7 @@ def process_csv(path, operation, params=None):
     elif operation == "filter":
         df = df[df[params["column"]] == params["value"]]
 
-    output_path = processed_dir / f"{uuid.uuid4()}.csv"
+    output_path = processed_dir / f"{file_id}_{uuid.uuid4()}.csv"
     df.to_csv(output_path, index=False)
 
     return {

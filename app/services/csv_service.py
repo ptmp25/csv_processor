@@ -3,6 +3,7 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from app.models.file import File as FileModel
+from app.models.task import Task as TaskModel
 from app.workers.task import process_csv
 from app.workers.celery_app import celery
 from celery.result import AsyncResult
@@ -12,7 +13,7 @@ from typing import Optional
 
 class CSVService:
     @staticmethod
-    def upload_file(filename: str, content: bytes, db: Session) -> dict:
+    def upload_file(filename: str, content: bytes, user_id: int, db: Session) -> dict:
         if not filename or not filename.endswith(".csv"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -39,7 +40,7 @@ class CSVService:
         with open(path, "wb") as f:
             f.write(content)
         
-        file_model = FileModel(id=file_id, path=path)
+        file_model = FileModel(id=file_id, path=path, user_id=user_id)
         db.add(file_model)
         db.commit()
         db.refresh(file_model)
@@ -55,6 +56,7 @@ class CSVService:
         operation: str,
         column: Optional[str],
         value: Optional[str],
+        user_id: int,
         db: Session
     ) -> dict:
         valid_operations = {"dedup", "unique", "filter"}
@@ -64,7 +66,7 @@ class CSVService:
                 detail="Invalid operation or file not found."
             )
         
-        file = db.query(FileModel).filter_by(id=file_id).first()
+        file = db.query(FileModel).filter_by(id=file_id, user_id=user_id).first()
         if not file:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -87,7 +89,11 @@ class CSVService:
                 )
             params = {"column": column, "value": value}
         
-        task = process_csv.delay(file.path, operation, params)
+        task = process_csv.delay(file.path, file_id, operation, params)
+
+        task_model = TaskModel(id=task.id, file_id=file_id, user_id=user_id)
+        db.add(task_model)
+        db.commit()
         
         return {
             "message": "Operation started",

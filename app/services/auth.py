@@ -7,13 +7,7 @@ from app.core.security import hash_password, verify_password, create_token
 
 class AuthService:
     @staticmethod
-    def register(email: str, password: str, confirm_password: str, db: Session) -> dict:
-        if confirm_password and password != confirm_password:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Password and confirm password do not match"
-            )
-
+    def register(email: str, password: str, db: Session) -> dict:
         try:
             hashed_password = hash_password(password)
         except ValueError as exc:

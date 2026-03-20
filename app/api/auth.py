@@ -11,11 +11,10 @@ router = APIRouter(tags=["auth"])
 def register(
     email: str = Form(...),
     password: str = Form(...),
-    confirm_password: str | None = Form(None),
     db: Session = Depends(get_db)
 ):
     try:
-        return AuthService.register(email, password, confirm_password, db)
+        return AuthService.register(email, password, db)
     except HTTPException as exc:
         return JSONResponse(
             status_code=exc.status_code,

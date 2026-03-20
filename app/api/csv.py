@@ -5,6 +5,8 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_db, get_current_user
 from app.core.config import settings
+from app.models.file import File as FileModel
+from app.models.task import Task as TaskModel
 from app.schemas.csv import FileUploadResponse, OperationRequest, OperationResponse, TaskStatusResponse
 from app.services.csv_service import CSVService
 from celery.result import AsyncResult
@@ -25,7 +27,11 @@ def _resolve_storage_path(path_value: str) -> Path:
     return PROJECT_ROOT / path
 
 @router.post("/upload-csv", response_model=FileUploadResponse, status_code=status.HTTP_201_CREATED)
-async def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def upload(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: int = Depends(get_current_user)
+):
     if not file or not file.filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -45,23 +51,47 @@ async def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
             detail="Invalid file format. Only CSV files are allowed."
         )
 
-    return CSVService.upload_file(file.filename, content, db)
+    return CSVService.upload_file(file.filename, content, current_user, db)
 
 @router.post("/perform-operation", response_model=OperationResponse)
-def perform_operation(payload: OperationRequest, db: Session = Depends(get_db)):
+def perform_operation(
+    payload: OperationRequest,
+    db: Session = Depends(get_db),
+    current_user: int = Depends(get_current_user)
+):
     return CSVService.perform_operation(
         payload.file_id,
         payload.operation,
         payload.column,
         payload.value,
+        current_user,
         db
     )
 
 
 @router.get("/processed/{filename}", name="download_processed_csv")
-def download_processed_csv(filename: str):
+def download_processed_csv(
+    filename: str,
+    db: Session = Depends(get_db),
+    current_user: int = Depends(get_current_user)
+):
     processed_dir = _resolve_storage_path(settings.PROCESSED_DIR)
     file_path = (processed_dir / filename).resolve()
+
+    stem = Path(filename).stem
+    if "_" not in stem:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid file identifier."
+        )
+
+    file_id = stem.split("_", 1)[0]
+    owned_file = db.query(FileModel).filter_by(id=file_id, user_id=current_user).first()
+    if not owned_file:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied for this file."
+        )
 
     if processed_dir.resolve() not in file_path.parents:
         raise HTTPException(
@@ -78,8 +108,21 @@ def download_processed_csv(filename: str):
     return FileResponse(path=file_path, filename=file_path.name, media_type="text/csv")
 
 @router.get("/task-status/", response_model=TaskStatusResponse)
-def get_task_status(task_id: str, request: Request, n: int = 100):
+def get_task_status(
+    task_id: str,
+    request: Request,
+    n: int = 100,
+    db: Session = Depends(get_db),
+    current_user: int = Depends(get_current_user)
+):
     try:
+        owned_task = db.query(TaskModel).filter_by(id=task_id, user_id=current_user).first()
+        if not owned_task:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied for this task."
+            )
+
         task = AsyncResult(task_id, app=celery)
         state = task.state
         response = {
